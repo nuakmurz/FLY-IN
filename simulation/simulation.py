@@ -25,6 +25,8 @@ class Simulation:
         self.paths = paths
         self.map_data = map_data
         self.drones: list[Drone] = []
+        self.frames: list[
+        dict[int, tuple[float, float] | None]] = []
 
     def distribute(self) -> list[Drone]:
         """Distribute drones across available paths."""
@@ -143,18 +145,33 @@ class Simulation:
                 return planned_moves
 
 
-    def run(self) -> None:
+    def run(self, record_frames: bool = False) -> None:
         """Run and print the drone simulation."""
+
         self.distribute()
+        self.frames.clear()
+
+        if record_frames:
+            self.save_frame()
 
         while not all(drone.finished for drone in self.drones):
+
             planned = self.schedule_turn()
-            moving = {drone_id for drone_id, _, _ in planned}
-            flying = {d.drone_id for d in self.drones
-                    if d.remaining_turns > 0}
+
+            moving = {
+                drone_id for drone_id, _, _ in planned
+            }
+
+            flying = {
+                d.drone_id for d in self.drones
+                if d.remaining_turns > 0
+            }
+
             if not moving and not flying:
                 raise ValueError("Deadlock: no drone can move")
+
             output: list[str] = []
+
             for drone in self.drones:
                 if drone.drone_id not in moving | flying:
                     continue
@@ -163,8 +180,13 @@ class Simulation:
                 if next_zone is None:
                     raise ValueError("Drone has no destination")
                 self.drone_moves(drone)
-                if drone.drone_id in moving and drone.remaining_turns > 0:
-                    move = f"D{drone.drone_id}-{current}-{next_zone}"
+                if (
+                    drone.drone_id in moving
+                    and drone.remaining_turns > 0):
+                    move = (
+                        f"D{drone.drone_id}-"
+                        f"{current}-{next_zone}"
+                    )
                 else:
                     move = f"D{drone.drone_id}-{next_zone}"
                 zone = self.map_data.graph.zones[next_zone]
@@ -173,6 +195,8 @@ class Simulation:
                     move = f"{color}{move}\033[0m"
                 output.append(move)
             print(" ".join(output))
+            if record_frames:
+                self.save_frame()
 
 
     def drone_moves(self, drone: Drone) -> None:
@@ -197,6 +221,34 @@ class Simulation:
             if drone.path_index  == len(drone.path) - 1:
                 drone.finished = True
         return None
+
+
+    def save_frame(self) -> None:
+        """Save drone positions for graphical visualization."""
+
+        frame: dict[int, tuple[float, float] | None] = {}
+        zones = self.map_data.graph.zones
+
+        for drone in self.drones:
+
+            if drone.finished:
+                frame[drone.drone_id] = None
+                continue
+
+            current = zones[drone.path[drone.path_index]]
+
+            if drone.remaining_turns > 0:
+                target = zones[drone.path[drone.path_index + 1]]
+
+                x = (current.x + target.x) / 2
+                y = (current.y + target.y) / 2
+
+            else:
+                x = float(current.x)
+                y = float(current.y)
+
+            frame[drone.drone_id] = (x, y)
+        self.frames.append(frame)
     
 
 def count_drones_in_zone(drones: list[Drone], zone_name: str) -> int:
