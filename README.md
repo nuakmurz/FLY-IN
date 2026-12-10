@@ -1,4 +1,4 @@
-*This project has been created as part of the 42 curriculum by nuakmurz .*
+*This project has been created as part of the 42 curriculum by nuakmurz.*
 
 # Fly-in — Multi-Drone Routing Simulator
 
@@ -12,6 +12,8 @@
 | Simulation | Discrete Turn-Based Simulation |
 | Optimization | Multi-Path Routing and Movement Scheduling |
 | Code Quality Tools | Flake8, Mypy |
+| Visualization | ANSI Terminal Colors, Matplotlib GUI |
+| Interface | Command-Line Interface (CLI), Interactive GUI |
 | Mandatory Maps Completed | 9/9 |
 | Optimal Mandatory Results | 7/9 |
 | Challenger Map | Completed in 51 turns |
@@ -44,6 +46,8 @@ The project combines graph theory, pathfinding algorithms, resource management, 
 - Strategic waiting.
 - Map parsing and input validation.
 - Colored terminal visualization.
+- Optional interactive Matplotlib GUI (`--gui`).
+- Turn-by-turn replay with drone counters, timeline navigation, and playback speed control.
 - Unreachable destination detection.
 - Error handling.
 - Python type annotations.
@@ -58,8 +62,17 @@ The project combines graph theory, pathfinding algorithms, resource management, 
 - Make
 - Flake8
 - Mypy
+- Matplotlib (required for GUI mode)
+- A graphical desktop environment for GUI mode
 
 ### Installation
+
+Create and activate a virtual environment:
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+```
 
 Install the project dependencies:
 
@@ -67,18 +80,48 @@ Install the project dependencies:
 make install
 ```
 
+Install Matplotlib for graphical visualization:
+
+```bash
+python3 -m pip install matplotlib
+```
+
+Matplotlib is optional for terminal-only execution. Activate the virtual environment before running the program.
+
 ### Running the Simulation
 
-Execute the simulation with a map file:
+#### Terminal Mode
+
+Run the simulation with colored terminal output:
 
 ```bash
 python3 main.py path/to/map.txt
 ```
 
-Alternatively, use the Makefile:
+Alternatively, use the Makefile for terminal mode:
 
 ```bash
 make run MAP=path/to/map.txt
+```
+
+#### Graphical Mode (GUI)
+
+Launch the interactive graphical simulator:
+
+```bash
+python3 main.py path/to/map.txt --gui
+```
+
+The GUI automatically generates the network from the
+provided map file and visualizes the actual simulation
+results. The simulation runs first and prints its normal terminal output; the GUI then opens with the recorded turns ready for playback. Press **Play** to start, or use the timeline and navigation buttons to inspect individual turns.
+
+If `ModuleNotFoundError: No module named 'matplotlib'` occurs, activate the virtual environment and run `python3 -m pip install matplotlib` again using the same interpreter that runs `main.py`.
+
+#### Command-Line Help
+
+```bash
+python3 main.py --help
 ```
 
 ### Debugging
@@ -130,7 +173,11 @@ The project follows an object-oriented design, separating graph representation, 
                Simulation Engine
                      |
                      v
-              Terminal Output
+              /                 \
+       Terminal Output      Recorded Frames (--gui)
+                                     |
+                                     v
+                              Matplotlib GUI
 ```
 
 ### Main Components
@@ -144,7 +191,7 @@ The project follows an object-oriented design, separating graph representation, 
 | Pathfinding | Calculates shortest and alternative routes. |
 | Route Distribution | Assigns available routes to drones. |
 | Simulation | Coordinates movements and manages simulation turns. |
-| Visualization | Displays drone movements and simulation progress. |
+| Visualization | Replays recorded drone positions and displays simulation progress using Matplotlib. |
 
 ### Design Principles
 
@@ -385,6 +432,8 @@ The overall simulation cost also depends on:
 
 The exact end-to-end complexity depends on the routing and scheduling implementation.
 
+GUI mode adds O((T + 1) × D) time and space for recording the initial state and each subsequent turn. Terminal-only mode does not record these snapshots. Rendering and playback have separate costs.
+
 ## Input Format
 
 The program accepts a map describing the number of drones, available zones, connections, and optional metadata.
@@ -444,20 +493,63 @@ Drones that remain stationary are omitted from the movement output.
 
 ## Visual Representation
 
-The simulation provides colored terminal output to visualize drone movements and distinguish zones.
+The simulation supports two visualization modes:
+colored terminal output and an interactive graphical
+interface built with Matplotlib.
 
-Zone colors are derived from the metadata defined in the input map.
+### Terminal Visualization
 
-The terminal visualization helps users:
+The terminal displays drone movements using ANSI colors
+derived from the map metadata. Each output line
+represents one simulation turn.
 
-- Follow individual drone movements.
-- Observe simultaneous movements.
-- Identify occupied zones.
-- Understand restricted-zone traversal.
-- Identify congestion and waiting behavior.
-- Debug routing and scheduling decisions.
+### Graphical Visualization (GUI)
 
-The visualization provides a readable representation of the simulation without requiring a graphical interface.
+The graphical interface provides an interactive
+representation of the drone network and simulation.
+
+Features include:
+
+- Dynamic graph visualization.
+- Automatic map generation from input files.
+- Drone movement visualization.
+- Zone types and capacity information.
+- Connection capacity visualization.
+- Total, active, and delivered drone counters.
+- Simulation turn counter.
+- Play and pause controls.
+- Previous and next turn navigation.
+- Simulation restart.
+- Adjustable playback speed.
+- Interactive timeline slider.
+- Keyboard controls.
+- Mission completion indicator.
+
+### Keyboard Controls
+
+| Key | Action |
+|---|---|
+| Space | Play / Pause |
+| Right Arrow | Next turn |
+| Left Arrow | Previous turn |
+| R | Restart simulation |
+
+### Visualization Architecture
+
+The visualization layer is separated from routing and movement scheduling. It consumes the existing MapData object and recorded simulation frames without recalculating routes.
+
+When GUI mode is enabled, the simulation records drone
+positions after each turn. The visualizer uses these
+snapshots to replay the actual simulation results. Turn 0 captures the initial state. Waiting drones remain at their current coordinates, drones in transit toward restricted zones are drawn at connection midpoints, and delivered drones are removed from the active map and counted separately. Drones sharing a position are grouped visually.
+
+Recording simulation frames requires O(T × D) additional
+space, where T is the number of turns and D is the number
+of drones.
+
+Matplotlib is used exclusively for visualization.
+All graph algorithms and movement scheduling logic
+are implemented independently.
+
 
 ## Performance Benchmarks
 
@@ -597,6 +689,8 @@ The current implementation has several optimization limitations:
 
 These limitations concern optimization quality rather than a claim of universal algorithmic optimality.
 
+The GUI replays recorded discrete turns rather than running a live simulation or interpolating continuous movement. Recording all turns increases memory usage for large simulations.
+
 ## Future Improvements
 
 Potential improvements include:
@@ -609,7 +703,9 @@ Potential improvements include:
 - Reservation-based movement scheduling.
 - Improved bottleneck detection.
 - Automated performance regression tests.
-- Graphical network visualization.
+- Smooth interpolation between simulation turns.
+- Export simulation replays as GIF or MP4.
+- Advanced network performance visualization.
 - CPU and memory profiling.
 - Further Challenger map optimization.
 
@@ -622,7 +718,9 @@ Potential improvements include:
 | Graph Theory | Network representation |
 | Dijkstra's Algorithm | Shortest-path discovery |
 | Heuristic Algorithms | Routing and scheduling optimization |
-| ANSI Terminal Colors | Visual representation |
+| ANSI Terminal Colors | Terminal visualization |
+| Matplotlib | Interactive graphical visualization |
+| argparse | Command-line argument parsing |
 | Mypy | Static type checking |
 | Flake8 | Code quality and style checking |
 | Makefile | Development automation |
@@ -646,6 +744,11 @@ This project provided practical experience in:
 - Debugging and problem-solving.
 - Static type checking.
 - Technical documentation.
+- Data visualization and GUI development.
+- Event-driven programming and playback controls.
+- Command-line interface design.
+- Simulation state recording and replay.
+- Separation of simulation and presentation layers.
 
 ## Resources
 
@@ -668,19 +771,20 @@ This project provided practical experience in:
 - [Mypy Documentation](https://mypy.readthedocs.io/)
 - [Flake8 Documentation](https://flake8.pycqa.org/)
 - [GNU Make Documentation](https://www.gnu.org/software/make/manual/)
+- [Matplotlib Documentation](https://matplotlib.org/stable/)
+- [argparse Documentation](https://docs.python.org/3/library/argparse.html)
 
 ### AI Usage
 
 AI tools were used as learning and development assistants throughout the project.
 
 AI assistance included:
-
-- Understanding Dijkstra's algorithm and graph theory.
-- Explaining algorithm relaxation and path reconstruction.
-- Discussing graph data structures.
 - Preparing technical documentation and improving its English wording.
+- Generating and refining the Matplotlib GUI implementation.
+- Integrating simulation snapshots and the optional `--gui` command-line flag.
+- Troubleshooting GUI integration, indentation, and type-checking issues.
 
-AI was used to support algorithmic understanding, implementation discussions, and documentation.
+AI was used to support GUI code generation, debugging, and documentation.
 
 The project must be understood, tested, and explainable by its author during peer evaluation.
 
